@@ -67,6 +67,8 @@ sdl_cflags=$(pkg-config --cflags SDL2_mixer sdl2)
 sdl_libs=$(pkg-config --static --libs SDL2_mixer sdl2)
 if [ -n "$win" ]; then
   # a console program (curses), so not SDL's -mwindows, nor its WinMain
+  # (nor the -Dmain=SDL_main that goes with it)
+  sdl_cflags=$(printf '%s\n' $sdl_cflags | grep -v '^-Dmain=SDL_main$' | tr '\n' ' ')
   sdl_libs=$(printf '%s\n' $sdl_libs | grep -v -e '^-mwindows$' -e '^-lSDL2main$' | tr '\n' ' ')
 fi
 exe=
