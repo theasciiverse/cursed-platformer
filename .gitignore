@@ -1,3 +1,4 @@
 ascii-platformer/build
 stage/
 __pycache__/
+build/

@@ -189,6 +189,11 @@ void av_input_init(void)
     char reply[64];
     int n = 0, supported = 0, c;
 
+#ifdef _WIN32
+    /* the Windows console (PDCurses) has no kitty keyboard protocol to ask
+       for: keys come from curses alone */
+    return;
+#endif
     if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO))
         return;
     /* ask for the protocol's flags, then for the device attributes, which
@@ -211,7 +216,9 @@ void av_input_init(void)
         atexit(restore);
         signal(SIGINT, on_signal);
         signal(SIGTERM, on_signal);
+#ifdef SIGHUP
         signal(SIGHUP, on_signal);
+#endif
     } else {
         keypad(stdscr, TRUE);
     }

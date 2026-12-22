@@ -12,7 +12,8 @@
 # Linux builds are glibc, made in ubuntu:22.04 (SDL loads the system's sound
 # library at run time); macOS builds both architectures on one runner.
 # SDL2 and SDL2_mixer are built from source and linked statically everywhere
-# (asciiverse/build.sh). No Windows build.
+# (asciiverse/build.sh). Windows x64 and ARM64 (<id>-<target>.zip):
+# MSYS2 clang against PDCurses, everything linked statically.
 
 name: release
 
@@ -81,7 +82,9 @@ jobs:
         include:
           - { target: x86_64-apple-darwin, arch: x86_64 }
           - { target: aarch64-apple-darwin, arch: arm64 }
-    runs-on: macos-15
+    # Intel runner for both: the arm64 ones were often not available,
+    # and -arch builds either architecture there
+    runs-on: macos-15-intel
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
@@ -107,8 +110,58 @@ jobs:
           name: ${{ matrix.target }}
           path: dist/*
 
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-pc-windows-gnu, runner: windows-2025, sys: UCRT64, pkg: mingw-w64-ucrt-x86_64 }
+          - { target: aarch64-pc-windows-gnu, runner: windows-11-arm, sys: CLANGARM64, pkg: mingw-w64-clang-aarch64 }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      # keep LF: patches and shell scripts break on CRLF
+      - run: git config --global core.autocrlf false
+        shell: pwsh
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.sys }}
+          update: false
+          install: git make patch zip  ${{ matrix.pkg }}-clang ${{ matrix.pkg }}-cmake ${{ matrix.pkg }}-ninja ${{ matrix.pkg }}-pkgconf
+
+      - name: Build
+        env:
+          CC: clang
+          CXX: clang++
+          TARGET: ${{ matrix.target }}
+        run: |
+          sh asciiverse/build.sh
+          file cursed-platformer.exe
+
+      - name: Package for av
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          sh asciiverse/stage.sh
+          mkdir -p dist
+          (cd stage && zip -qr "../dist/$ID-$TARGET.zip" .)
+          for f in $(find stage -name '*.exe'); do echo "$f:"; objdump -p "$f" | sed -n 's/^[[:space:]]*DLL Name: /  /p'; done
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+
   release:
-    needs: [linux, macos]
+    needs: [linux, macos, windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4

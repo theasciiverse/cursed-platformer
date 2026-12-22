@@ -83,6 +83,26 @@ listed below.
 - `asciiverse/record-preview.py`: records the catalog preview (a bot
   plays Muncher Meadows).
 - `.github/workflows/release.yml`: builds and releases it all on a tag.
+  Since v1.5-av.3 both macOS builds run on the Intel runner (the arm64
+  runners were often not available; the build cross-compiles).
+
+## Windows (since v1.5-av.3)
+
+- `cursed-platformer-<target>.zip` for Windows x64 and ARM64
+  (`x86_64-pc-windows-gnu`, `aarch64-pc-windows-gnu`):
+  `cursed-platformer.exe` at the top with `data/` beside it. Built in
+  MSYS2 with clang by `asciiverse/build.sh`, against PDCurses 3.9
+  (`asciiverse/win-pdcurses.sh`, pinned by its commit), which draws in the
+  Windows console, with SDL2 and SDL2_mixer from source as elsewhere, all
+  linked statically. SDL's `-mwindows` and WinMain are left out, as the
+  game is a console program.
+- `asciiverse/win/cp-win.h` (included before every source file, Windows
+  only): before `main()` the game moves into its own folder, as the start
+  script does elsewhere, since it reads `data/` from where it runs; the
+  save goes to `%APPDATA%\cursed-platformer` (`XDG_DATA_HOME` set to
+  `%APPDATA%` when unset); `mkdir()` takes Unix's mode argument.
+- `ascii-platformer/src/av_input.c` (ours): on Windows it does not ask the
+  terminal for the kitty keyboard protocol; keys come from curses alone.
 
 ## Licences
 
